@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcelia ops board</title>
+<style>
+  :root {
+    --ink: #1d2430; --muted: #5b6574; --line: #d9dee5; --bg: #f3f5f8; --card: #fff;
+    --brand: #0f766e; --brand-soft: #e3f3f1; --todo: #64748b; --doing: #b45309; --done: #15803d;
+    --bad: #b91c1c; --code: #0f172a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  a { color: var(--brand); }
+  :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  header { background: var(--brand); color: #fff; }
+  .bar { max-width: 1100px; margin: 0 auto; padding: .7rem 1rem; display: flex; gap: 1rem;
+         align-items: center; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 1.15rem; color: #fff; text-decoration: none; letter-spacing: .02em; }
+  .logo small { font-weight: 400; opacity: .85; }
+  nav { display: flex; gap: .3rem; margin-left: auto; align-items: center; }
+  nav a { color: #fff; text-decoration: none; padding: .3rem .7rem; border-radius: 6px; }
+  nav a[aria-current="page"], nav a:hover { background: rgba(255,255,255,.18); }
+  .chip { background: rgba(255,255,255,.2); border-radius: 999px; padding: .15rem .7rem; font-size: .85rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .4rem; }
+  h2 { font-size: 1.15rem; margin: 1.6rem 0 .5rem; }
+  .lead { color: var(--muted); margin-top: 0; }
+  button, .btn { font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff;
+                 color: var(--ink); border-radius: 8px; padding: .45rem .9rem; text-decoration: none;
+                 display: inline-block; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  button.small { padding: .2rem .6rem; font-size: .85rem; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  /* front page */
+  .sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .8rem; margin-top: 1rem; }
+  .session { text-align: left; padding: 1rem; background: var(--card); border: 1px solid var(--line);
+             border-radius: 10px; display: flex; flex-direction: column; gap: .2rem; }
+  .session:hover { border-color: var(--brand); }
+  .session .n { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .session .t { font-weight: 650; }
+  .session .s { color: var(--muted); font-size: .9rem; }
+  .session.current { border: 2px solid var(--brand); background: var(--brand-soft); }
+  /* board */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1rem; }
+  @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+  .col { background: #e8ecf1; border-radius: 10px; padding: .7rem; min-height: 6rem; }
+  .col h2 { margin: 0 0 .6rem; font-size: .95rem; display: flex; justify-content: space-between; }
+  .card { display: block; background: var(--card); border-radius: 8px; padding: .7rem .8rem; margin-bottom: .6rem;
+          border-left: 4px solid var(--todo); color: var(--ink); text-decoration: none;
+          box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .card:hover { box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .card.doing { border-left-color: var(--doing); }
+  .card.done { border-left-color: var(--done); }
+  .card .meta { font-size: .8rem; color: var(--muted); display: flex; gap: .5rem; flex-wrap: wrap; }
+  .tag { font-size: .75rem; border-radius: 4px; padding: 0 .4rem; background: #eef1f5; color: var(--muted); }
+  .tag.week { background: #fef3c7; color: #92400e; }
+  .tag.ok { background: #dcfce7; color: var(--done); }
+  .tools { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; margin-top: 1rem; }
+  /* ticket */
+  .crumbs { font-size: .9rem; color: var(--muted); margin-bottom: .6rem; }
+  .ticket-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: start; }
+  .status { font-weight: 600; font-size: .85rem; border-radius: 999px; padding: .15rem .8rem; color: #fff; }
+  .status.todo { background: var(--todo); } .status.doing { background: var(--doing); } .status.done { background: var(--done); }
+  .grid { display: grid; grid-template-columns: 1fr 340px; gap: 1.2rem; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+  .comment { display: flex; gap: .8rem; margin-bottom: 1rem; }
+  .avatar { flex: 0 0 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center;
+            color: #fff; font-weight: 700; font-size: .9rem; }
+  .bubble { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem 1rem; }
+  .bubble .who { font-size: .85rem; color: var(--muted); margin-bottom: .3rem; }
+  .bubble p { margin: .3rem 0; }
+  ol.criteria { padding-left: 1.3rem; } ol.criteria li { margin-bottom: .4rem; }
+  .badge { font-size: .72rem; border-radius: 4px; padding: 0 .35rem; margin-left: .3rem; white-space: nowrap; }
+  .badge.m { background: #dbeafe; color: #1e40af; } .badge.y { background: #f3e8ff; color: #6b21a8; }
+  code, pre { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: .88em; }
+  code { background: #eef1f5; padding: 0 .3rem; border-radius: 4px; }
+  pre { background: var(--code); color: #e2e8f0; padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; }
+  .cmd { display: flex; gap: .5rem; align-items: center; }
+  .cmd pre { flex: 1; margin: 0; padding: .45rem .8rem; }
+  label { display: block; font-weight: 600; margin: .8rem 0 .25rem; font-size: .92rem; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .85rem; }
+  input[type=text], textarea { width: 100%; font: inherit; padding: .45rem .6rem; border: 1px solid #b9c1cc; border-radius: 6px; }
+  input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  textarea { min-height: 4.5rem; resize: vertical; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: .8rem 0 0; padding: .4rem .8rem .6rem; }
+  legend { font-weight: 600; font-size: .92rem; padding: 0 .3rem; }
+  .check { display: flex; gap: .5rem; align-items: start; font-weight: 400; margin: .35rem 0; }
+  .check input { margin-top: .3rem; }
+  .msg { margin-top: .8rem; padding: .6rem .8rem; border-radius: 8px; }
+  .msg.err { background: #fee2e2; color: var(--bad); }
+  .msg.ok { background: #dcfce7; color: var(--done); }
+  .muted { color: var(--muted); }
+  .sr { position: absolute; left: -9999px; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 1rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="logo" href="#/">parcelia <small>· ops board</small></a>
+    <span class="chip" id="who"></span>
+    <nav aria-label="Main">
+      <a href="#/" data-r="home">Sessions</a>
+      <a href="#/board" data-r="board">Board</a>
+      <a href="#/help" data-r="help">Help</a>
+    </nav>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer>Parcelia is a fictional company used in the course <em>Linux — Understanding and running the system</em>.
+Everything you enter stays in this browser.</footer>
+
+<script>
+"use strict";
+/* ===================================================================================
+   COURSE DATA -- edit here. One ticket per session. Each criterion says who checks it:
+   "m" = the machine (sudo check-lab ticket-N), "y" = you (evidence in your logbook).
+   The closing code is computed exactly as in vm/checks/lib.sh (closing_code):
+   first 8 hex digits of sha256("parcelia-2026:" + N + ":" + VMID), shown as TN-xxxx-xxxx.
+   =================================================================================== */
+const SALT = "parcelia-2026";
+const PEOPLE = {
+  ines:  { name: "Inès", role: "CTO", color: "#7c3aed" },
+  bob:   { name: "Bob", role: "backend developer", color: "#2563eb" },
+  carol: { name: "Carol", role: "customer support", color: "#db2777" },
+};
+const IDEAS = [
+  ["Everything is a file", "Devices, processes, kernel settings appear as files you can read"],
+  ["Identity and privilege", "Every action is done by someone, with that someone's rights"],
+  ["Who starts what", "Every process has a parent, every service a unit, every command a path"],
+  ["Layers", "Storage, programs and the network are stacks: find the layer, then the cause"],
+  ["Least privilege", "Give each user and program exactly what it needs"],
+  ["Evidence", "Nothing is true until a command shows it"],
+];
+const TICKETS = [
+  { n: 1, session: "Getting started and the filesystem", from: ["ines"],
+    subject: "Welcome — what did we buy?",
+    body: ["Welcome aboard! app01 is yours. Before we put anything on it, I need to know exactly what we bought, and I want a clean place for the application, so that nobody starts dropping files all over the disk."],
+    criteria: [
+      ["y", "The logbook's inventory is complete: distribution and version, kernel, number of CPUs, RAM, disks with their partitions, filesystems and mount points, free space and free inodes on <code>/</code>, each with the command that proves it."],
+      ["m", "The directories <code>/srv/parcelia/app</code>, <code>www</code>, <code>data</code>, <code>logs</code> and <code>backups</code> exist."],
+      ["y", "The first version of the map of app01 shows its storage, layer by layer."],
+    ],
+    learn: "Part A if the terminal is new to you; in Part B, the labs “A tour of the map” and “The filesystems of your machine”.",
+    extra: "Why <code>/srv</code>? Write the reason in your decision log, with one alternative you rejected (<code>/opt</code>? <code>/home</code>?).",
+    reply: ["ines", "Perfect, now I know what we own. Keep that logbook up to date: it is the first thing I will ask for when something breaks. Next week we hire two people."] },
+  { n: 2, session: "Users, permissions and privilege", from: ["ines"],
+    subject: "Bob and Carol start Monday",
+    body: ["Bob is our new backend developer; Carol joins customer support. The application itself will run under its own account, never as a person.",
+           "Give everyone what they need, and nothing more: we had a bad experience with “everybody is root” on the old laptop."],
+    criteria: [
+      ["m", "Accounts <code>bob</code> and <code>carol</code>; group <code>dev</code> (you and bob), group <code>support</code> (carol); a system account <code>parcelia</code> that nobody can log in with."],
+      ["m", "In <code>/srv/parcelia/app</code>, developers create and edit each other's files, cannot delete each other's files, and nobody else can even list the directory."],
+      ["m", "<code>/srv/parcelia/logs</code> can be written only by <code>parcelia</code>, and read by support and developers."],
+      ["m", "Bob may restart the application (<code>sudo systemctl restart web</code>; the service comes in Session 5) and do nothing else as root."],
+    ],
+    learn: "Labs “Creating accounts”, “The shared application directory”, “sudo rules”, and the Going further lab on ACLs.",
+    extra: "Test every criterion <em>as the person concerned</em> (<code>sudo -u carol ls /srv/parcelia/app</code> …), and as someone who should be refused.",
+    reply: ["bob", "I'm in, thanks! I tried <code>sudo systemctl restart web</code> and got “Unit web.service not found”, but Inès says that is normal until the service exists. Carol can read the logs, I checked with her."] },
+  { n: 3, session: "Processes, resources and isolation", from: ["bob"],
+    subject: "The nightly report freezes the server",
+    body: ["Every night our report script (<code>report.py</code>) crunches the day's parcels. On some nights app01 becomes so slow that even SSH stops answering, and yesterday the web application died.",
+           "I am rewriting the script, but that will take weeks. Can you make sure it can never take the server down again?"],
+    criteria: [
+      ["y", "Evidence of what the script consumes while it runs (memory, CPU), with the commands that show it. Copy it first: <code>cp /usr/local/share/course/parcelia/report.py /srv/parcelia/app/</code>."],
+      ["y", "A way to run it so that it can never use more than 300 MB of memory nor more than half of one CPU, and has a lower priority than the application."],
+      ["m", "Evidence of what happens when it hits the memory limit: who stops it, and where it is written down."],
+      ["y", "A decision entry: which limits, why, and where they will live permanently (the service of Session 5)."],
+    ],
+    learn: "Labs “Reading top”, “A memory limit”, “Runaway processes”.",
+    extra: "Reply to Bob in two sentences in your logbook: the limits protect the server, but what must still be fixed in his script?",
+    reply: ["bob", "Last night the report was killed and the server did not even notice. I'll take that! Point taken about my script: it keeps every parcel in memory. I'm fixing it."] },
+  { n: 4, session: "Programs, libraries and packages", from: ["carol", "bob"],
+    subject: "Two tools for app01",
+    body: ["<strong>Carol:</strong> the distribution's htop is an older version; I want the latest release, with its newest features, on app01.",
+           "<strong>Bob:</strong> I wrote <code>parcelctl</code>, a small script that checks the application. We will have more servers soon: I want it installed the same way everywhere, upgraded and removed cleanly."],
+    criteria: [
+      ["m", "The latest release of htop, built from source, runs when Carol types <code>htop</code>, and the logbook says how to remove it."],
+      ["m", "<code>parcelctl</code> (from <code>/usr/local/share/course/parcelia/parcelctl</code>) is installed from a <code>.deb</code> package you built, version 1.0: <code>dpkg -S</code> knows its file and <code>sudo apt remove parcelctl</code> removes it."],
+      ["y", "The logbook lists everything on app01 that the package manager does not know about."],
+    ],
+    learn: "Labs “Build and install a real program from source” and “Make your own package”.",
+    extra: "In your decision log: where does a <em>package</em> install its program, and why not in <code>/usr/local</code>?",
+    reply: ["carol", "New htop, with the colours I wanted. Bob installed your package on his laptop in one command and says he will do the same on the next servers."] },
+  { n: 5, session: "Boot, services and configuration", from: ["ines"],
+    subject: "We go live next week",
+    body: ["The first customers arrive next week. From then on, app01 must run without anyone touching it: the application starts by itself, comes back if it crashes, never runs as root, and the data is backed up every night.",
+           "Bob's report from ticket #3 must run every night too, within your limits."],
+    criteria: [
+      ["m", "<code>web.service</code> serves <code>/srv/parcelia/www</code> on port 8000, runs as <code>parcelia</code> (or a dynamic user), starts at boot, restarts after a crash; its exposure score (<code>systemd-analyze security</code>) is as low as you can make it without breaking it."],
+      ["m", "<code>backup-data.timer</code> archives <code>/srv/parcelia/data</code> into <code>/srv/parcelia/backups</code> every night at 02:30, and catches up if app01 was off."],
+      ["m", "<code>report.service</code> and its timer run <code>report.py</code> every night at 01:00 with the limits of ticket #3, as unit options."],
+      ["y", "After a reboot, all of this is back by itself: prove it."],
+      ["m", "Bob's sudo rule of ticket #2 now works."],
+    ],
+    learn: "Labs “Your first service”, “It works in the terminal, not as a service”, “A timer”, “Harden a service”.",
+    extra: "Reboot app01 and show, without starting anything by hand, that the application answers and the timers are scheduled (<code>systemctl list-timers</code>).",
+    reply: ["ines", "We are live. I rebooted app01 myself at 3 a.m. to test you (sorry): everything came back, and this morning's backup is there. Well done."] },
+  { n: 6, session: "Kernel and networking", from: ["ines"],
+    subject: "Opening app01 to customers",
+    body: ["Customers will reach the application on app01 from the network. I want nothing else reachable except SSH for us, and SSH only with keys: passwords get guessed.",
+           "Also, the application will soon talk to our database server, <code>db.parcelia.lan</code> (<code>192.168.122.50</code>), which is not in the DNS yet."],
+    criteria: [
+      ["m", "A firewall that survives reboots: everything incoming is refused except SSH (22), the application (8000), <code>ping</code>, and the replies to app01's own connections."],
+      ["y", "Tested from your own computer: port 8000 answers, another port (9000) does not, also after a reboot."],
+      ["m", "SSH accepts keys only; your own key login works (prove it before closing your session!)."],
+      ["m", "<code>getent hosts db.parcelia.lan</code> answers <code>192.168.122.50</code>."],
+      ["y", "The map of app01 shows its ports, who may reach each one, and the name resolution."],
+    ],
+    learn: "Labs “A firewall rule”, “SSH like a professional”, “Two ways to resolve a name”.",
+    extra: "From your own computer: <code>curl -m 3 http://ADDRESS:8000</code> answers; start <code>python3 -m http.server 9000</code> on app01 and check that port 9000 does <em>not</em> answer from your computer.",
+    reply: ["ines", "A friend scanned app01 from outside for me: two ports, 22 and 8000, and SSH refused her password. Exactly what I asked for."] },
+  { n: 7, session: "Troubleshooting and project launch", from: ["carol"], when: "Monday 08:12",
+    subject: "The app is down!",
+    body: ["Customers are calling: the application does not answer at all. Nothing was changed this weekend, as far as I know. Please hurry, and tell me what happened."],
+    criteria: [
+      ["m", "The application answers again (checked on app01)."],
+      ["y", "It also answers from your own computer."],
+      ["m", "An incident report in the logbook, from symptom to prevention, with its cause."],
+      ["y", "The cause is explained, not just made to disappear, so that a colleague could follow the report without you (your neighbour checks it against the card)."],
+    ],
+    learn: "The method of Session 7. At the start of the session your neighbour breaks your app01 (one fault, from a card given by the teacher), without telling you which. Then swap.",
+    extra: "Keep your log of commands (or a recording) as evidence.",
+    reply: ["carol", "It's back, and customers stopped calling. I sent your report to Inès: she wants it as the model for every incident from now on."] },
+];
+
+/* =========================== SHA-256 (FIPS 180-4), synchronous ===========================
+   Works on file:// and plain http too, where crypto.subtle may be missing. */
+function sha256hex(str) {
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes = new TextEncoder().encode(str);
+  const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(total - 4, len * 8); dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const W = new Uint32Array(64), r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(o + 4 * i);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3);
+      const s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function closingCode(n, vm) {
+  const h = sha256hex(`${SALT}:${n}:${vm}`).slice(0, 8);
+  return `T${n}-${h.slice(0, 4)}-${h.slice(4)}`;
+}
+
+/* ================================ state (this browser only) ================================ */
+const KEY = "parcelia-board-v1";
+let memory = {};                       // fallback when storage is blocked (private mode, some file:// setups)
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return memory; }
+}
+function save(s) {
+  memory = s;
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* kept in memory only */ }
+}
+const state = Object.assign({ session: 0, name: "", vm: "", tickets: {} }, load());
+const closed = n => state.tickets[n] && state.tickets[n].closedAt;
+const status = t => closed(t.n) ? "done" : (state.session && t.n <= state.session ? "doing" : "todo");
+const STATUS_LABEL = { todo: "Backlog", doing: "In progress", done: "Closed" };
+
+/* ================================ helpers ================================ */
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const plain = html => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const short = s => s.length <= 70 ? s : s.slice(0, s.lastIndexOf(" ", 70)) + " …";
+const fmtDate = iso => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+function avatar(id) {
+  const p = PEOPLE[id];
+  return `<div class="avatar" style="background:${p.color}" aria-hidden="true">${p.name[0]}</div>`;
+}
+const fromLine = t => t.from.map(id => `${PEOPLE[id].name} (${PEOPLE[id].role})`).join(" and ");
+async function copy(text, btn) {
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); try { done = document.execCommand("copy"); } catch { /* ignore */ } ta.remove();
+  }
+  const old = btn.textContent; btn.textContent = done ? "Copied ✓" : "Select and copy by hand";
+  setTimeout(() => { btn.textContent = old; }, 1800);
+}
+
+/* ================================ pages ================================ */
+function home() {
+  return `
+  <h1>Which session are you in?</h1>
+  <p class="lead">Each session of the course comes with one ticket from a colleague at Parcelia.
+  Pick your session to open its ticket. You can change it at any time.</p>
+  <div class="sessions">
+    ${TICKETS.map(t => `
+      <button class="session ${state.session === t.n ? "current" : ""}" data-session="${t.n}">
+        <span class="n">Session ${t.n}${closed(t.n) ? " · ticket closed ✓" : ""}</span>
+        <span class="t">${esc(t.session)}</span>
+        <span class="s">Ticket #${t.n}: ${esc(t.subject)}</span>
+      </button>`).join("")}
+  </div>
+  <p class="muted" style="margin-top:1.5rem">New here? Read <a href="#/help">how the board works</a> (two minutes).</p>`;
+}
+
+function board() {
+  const cols = ["todo", "doing", "done"].map(st => {
+    const list = TICKETS.filter(t => status(t) === st);
+    return `<section class="col" aria-label="${STATUS_LABEL[st]}">
+      <h2><span>${STATUS_LABEL[st]}</span><span class="muted">${list.length}</span></h2>
+      ${list.map(t => `
+        <a class="card ${st}" href="#/ticket/${t.n}">
+          <div><strong>#${t.n}</strong> ${esc(t.subject)}</div>
+          <div class="meta"><span>from ${esc(t.from.map(id => PEOPLE[id].name).join(" & "))}</span>
+            <span class="tag">Session ${t.n}</span>
+            ${t.n === state.session && st !== "done" ? '<span class="tag week">this session</span>' : ""}
+            ${st === "done" ? `<span class="tag ok">closed ${esc(fmtDate(state.tickets[t.n].closedAt))}</span>` : ""}
+          </div>
+        </a>`).join("") || '<p class="muted">Nothing here.</p>'}
+    </section>`;
+  }).join("");
+  return `
+  <h1>app01 — tickets</h1>
+  <p class="lead">${state.session ? `You are in Session ${state.session}.` : "Choose your session on the Sessions page."}
+  Tickets of earlier sessions stay in progress until you close them.</p>
+  <div class="cols">${cols}</div>
+  <h2>Share your progress (only if you want to)</h2>
+  <p class="muted">Nothing leaves this browser unless you copy it. The report lists your closed tickets with their codes.</p>
+  <div class="tools">
+    <div><label for="name">Your name <span class="hint">(only written in the copied report)</span></label>
+      <input type="text" id="name" value="${esc(state.name)}" autocomplete="name"></div>
+    <button id="copy-report">Copy my progress report</button>
+  </div>`;
+}
+
+function ticketPage(n) {
+  const t = TICKETS.find(x => x.n === n);
+  if (!t) return `<h1>No ticket #${esc(n)}</h1><p><a href="#/board">Back to the board</a></p>`;
+  const st = status(t), rec = state.tickets[n] || {};
+  const crit = t.criteria.map(([who, text]) => `<li>${text}<span class="badge ${who}">${who === "m" ? "checked by check-lab" : "your evidence"}</span></li>`).join("");
+  const opening = `
+    <div class="comment">${avatar(t.from[0])}
+      <div class="bubble"><div class="who"><strong>${esc(fromLine(t))}</strong> opened this ticket${t.when ? " · " + esc(t.when) : ""}</div>
+        ${t.body.map(p => `<p>${p}</p>`).join("")}
+        <p><strong>Acceptance criteria</strong></p><ol class="criteria">${crit}</ol>
+        <p><strong>Where to learn it:</strong> ${t.learn}</p>
+      </div></div>`;
+  const reply = st === "done" ? `
+    <div class="comment">${avatar(t.reply[0])}
+      <div class="bubble"><div class="who"><strong>${esc(PEOPLE[t.reply[0]].name)}</strong> · after you closed the ticket</div>
+        <p>${t.reply[1]}</p></div></div>
+    <div class="comment"><div class="avatar" style="background:#334155" aria-hidden="true">✓</div>
+      <div class="bubble"><div class="who"><strong>You</strong> closed this ticket · ${esc(fmtDate(rec.closedAt))}</div>
+        <p><strong>Decision:</strong> ${esc(rec.decision)}</p>
+        <p><strong>Ideas:</strong> ${esc(rec.ideas.join(", "))}</p></div></div>` : "";
+  return `
+  <div class="crumbs"><a href="#/board">Board</a> › Session ${n} › Ticket #${n}</div>
+  <div class="ticket-head"><h1>#${n} ${esc(t.subject)}</h1><span class="status ${st}">${STATUS_LABEL[st]}</span></div>
+  <p class="lead">Session ${n}: ${esc(t.session)}</p>
+  <div class="grid">
+    <div>${opening}${reply}</div>
+    <aside class="panel" aria-labelledby="close-h">${st === "done" ? closedPanel(t, rec) : closePanel(t)}</aside>
+  </div>
+  <p style="margin-top:1.5rem">${n > 1 ? `<a href="#/ticket/${n - 1}">‹ Ticket #${n - 1}</a>` : ""}
+     ${n < TICKETS.length ? ` &nbsp; <a href="#/ticket/${n + 1}">Ticket #${n + 1} ›</a>` : ""}</p>`;
+}
+
+function closePanel(t) {
+  const cmd = `sudo check-lab ticket-${t.n}`;
+  return `
+  <h2 id="close-h" style="margin-top:0">Close this ticket</h2>
+  <p><strong>Before closing:</strong> ${t.extra}</p>
+  <p>1. On app01, run:</p>
+  <div class="cmd"><pre>${cmd}</pre><button class="small" data-copy="${cmd}">Copy</button></div>
+  <p class="hint">When nothing FAILs, its last lines give your VM id and the closing code.</p>
+  <form id="close-form" novalidate>
+    <label for="vm">2. VM id <span class="hint">(8 characters, e.g. 86bc6de5)</span></label>
+    <input type="text" id="vm" class="mono" maxlength="8" autocomplete="off" spellcheck="false" value="${esc(state.vm)}">
+    <label for="code">Closing code <span class="hint">(T${t.n}-xxxx-xxxx)</span></label>
+    <input type="text" id="code" class="mono" maxlength="12" autocomplete="off" spellcheck="false">
+    <fieldset><legend>3. My logbook has evidence for</legend>
+      ${t.criteria.map(([, text], i) => `<label class="check"><input type="checkbox" name="crit" value="${i}"><span>criterion ${i + 1}: ${esc(short(plain(text)))}</span></label>`).join("")}
+    </fieldset>
+    <fieldset><legend>4. Which of the six ideas did this ticket illustrate?</legend>
+      ${IDEAS.map(([idea, sentence]) => `<label class="check"><input type="checkbox" name="idea" value="${esc(idea)}"><span>${esc(idea)} <span class="hint">— ${esc(sentence)}</span></span></label>`).join("")}
+    </fieldset>
+    <label for="decision">5. Your main decision, in one sentence <span class="hint">(what you chose, and why)</span></label>
+    <textarea id="decision" maxlength="400"></textarea>
+    <div id="close-msg" role="alert" aria-live="assertive"></div>
+    <p><button class="primary" type="submit">Close ticket #${t.n}</button></p>
+  </form>`;
+}
+
+function logbookEntry(t, rec) {
+  return [
+    `### Ticket #${t.n}: ${t.subject} (closed ${rec.closedAt.slice(0, 10)})`,
+    `- From: ${fromLine(t)}`,
+    `- check-lab ticket-${t.n}: no FAIL, vm=${rec.vm}, closing code ${rec.code}`,
+    `- Decision: ${rec.decision}`,
+    `- Six ideas: ${rec.ideas.join(", ")}`,
+  ].join("\n");
+}
+
+function closedPanel(t, rec) {
+  const entry = logbookEntry(t, rec);
+  return `
+  <h2 id="close-h" style="margin-top:0">Closed ✓</h2>
+  <p>VM <code>${esc(rec.vm)}</code> · code <code>${esc(rec.code)}</code></p>
+  <p>Paste this into your logbook (section “Decisions”):</p>
+  <pre id="entry">${esc(entry)}</pre>
+  <p><button data-copy-entry="${t.n}">Copy logbook entry</button></p>
+  <p class="hint">Changed something after closing? Reopen, run check-lab again, close again.</p>
+  <p><button class="small" data-reopen="${t.n}">Reopen ticket</button></p>`;
+}
+
+function help() {
+  return `
+  <h1>How the board works</h1>
+  <div class="panel">
+  <p>You are the system administrator of <strong>app01</strong>, the server of Parcelia, a parcel-tracking
+  start-up in Lille. Each week a colleague opens a ticket: the work of that session.</p>
+  <ol>
+    <li>On the <a href="#/">Sessions</a> page, choose the session you are in. It opens its ticket.</li>
+    <li>Do the work on app01 (your virtual machine), and write the evidence in your logbook (<code>~/logbook.md</code>).</li>
+    <li>On app01, run <code>sudo check-lab ticket-N</code>. It checks the criteria a machine can check.
+        When nothing FAILs, it prints your <strong>VM id</strong> and the <strong>closing code</strong>:
+        <pre>---- check-lab ticket-2  …  vm=86bc6de5  user=you  pass=14 fail=0 warn=0
+==== Ticket #2 can be closed. On the Parcelia board, enter
+     VM id: 86bc6de5    closing code: T2-03a9-756c</pre></li>
+    <li>On the ticket page, enter both, tick the criteria you have evidence for, say which of the six ideas the
+        ticket illustrated and what you decided. Close it.</li>
+    <li>Copy the logbook entry it gives you into your logbook. The colleague answers.</li>
+  </ol>
+  <p>A ticket of an earlier session stays <em>In progress</em> until you close it: you can catch up at any time
+  (<code>sudo catch-up N</code> builds what earlier tickets would have built, if you were absent).</p>
+  <h2>Your data</h2>
+  <p>Everything you type stays in <strong>this browser</strong> (local storage). Nothing is sent anywhere, and the
+  teacher does not see it. If you clear your browser data or change computer, the board forgets your progress:
+  your logbook is the real record, the board is a view of it. If you want to show your progress, copy the
+  report from the <a href="#/board">Board</a> page and paste it wherever you are asked.</p>
+  <p class="muted">The closing code proves that check-lab passed on the VM whose id you entered. It does not
+  replace the evidence in your logbook, which is what the teacher reads.</p>
+  <h2>Start again</h2>
+  <p><button id="reset">Forget everything on this board</button></p>
+  </div>`;
+}
+
+/* ================================ router and events ================================ */
+function render() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [route, arg] = h.split("/");
+  const app = $("#app");
+  if (route === "board") app.innerHTML = board();
+  else if (route === "ticket") app.innerHTML = ticketPage(Number(arg));
+  else if (route === "help") app.innerHTML = help();
+  else app.innerHTML = home();
+  document.querySelectorAll("nav a").forEach(a => {
+    if (a.dataset.r === (route || "home")) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+  $("#who").textContent = state.session ? `Session ${state.session}` : "no session chosen";
+  document.title = (route === "ticket" ? `#${arg} · ` : "") + "Parcelia ops board";
+  app.focus({ preventScroll: true }); window.scrollTo(0, 0);
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.session) {
+    state.session = Number(b.dataset.session); save(state);
+    location.hash = `#/ticket/${state.session}`;
+  } else if (b.dataset.copy) {
+    copy(b.dataset.copy, b);
+  } else if (b.dataset.copyEntry) {
+    const n = Number(b.dataset.copyEntry);
+    copy(logbookEntry(TICKETS[n - 1], state.tickets[n]), b);
+  } else if (b.dataset.reopen) {
+    if (confirm("Reopen this ticket? You will need a closing code again.")) {
+      delete state.tickets[b.dataset.reopen]; save(state); render();
+    }
+  } else if (b.id === "copy-report") {
+    copy(report(), b);
+  } else if (b.id === "reset") {
+    if (confirm("Forget your session, your name and all closed tickets on this board?")) {
+      localStorage.removeItem(KEY); memory = {};
+      Object.assign(state, { session: 0, name: "", vm: "", tickets: {} }); location.hash = "#/";
+      render();
+    }
+  }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "name") { state.name = e.target.value.trim(); save(state); }
+});
+
+document.addEventListener("submit", e => {
+  if (e.target.id !== "close-form") return;
+  e.preventDefault();
+  const n = Number(location.hash.split("/")[2]), t = TICKETS[n - 1], f = e.target;
+  const vm = f.vm.value.trim().toLowerCase();
+  const code = f.code.value.trim().replace(/\s+/g, "");
+  const crit = [...f.querySelectorAll("input[name=crit]:checked")].length;
+  const ideas = [...f.querySelectorAll("input[name=idea]:checked")].map(i => i.value);
+  const decision = f.decision.value.trim();
+  const errors = [];
+  if (!/^[0-9a-f]{8}$/.test(vm)) errors.push("The VM id is 8 characters, digits and letters a–f (see the line “---- check-lab …  vm=…”).");
+  else if (code.toUpperCase() !== closingCode(n, vm).toUpperCase())
+    errors.push(`This closing code does not match ticket #${n} on VM ${vm}. Did check-lab ticket-${n} end with no FAIL? Did you copy the VM id from the same output?`);
+  if (crit < t.criteria.length) errors.push("Tick every criterion: each one needs its evidence line in your logbook.");
+  if (!ideas.length) errors.push("Choose at least one of the six ideas.");
+  if (decision.length < 15) errors.push("Write your main decision in one real sentence.");
+  const box = $("#close-msg");
+  if (errors.length) {
+    box.className = "msg err"; box.innerHTML = errors.map(esc).join("<br>"); return;
+  }
+  state.vm = vm;
+  state.tickets[n] = { closedAt: new Date().toISOString(), vm, code: closingCode(n, vm), ideas, decision };
+  save(state); render();
+});
+
+function report() {
+  const lines = [
+    "Parcelia ops board: progress report",
+    `Name: ${state.name || "(not given)"}`,
+    `Current session: ${state.session || "-"}`,
+    `Generated: ${new Date().toISOString().slice(0, 16).replace("T", " ")}`,
+    "",
+  ];
+  for (const t of TICKETS) {
+    const r = state.tickets[t.n];
+    lines.push(r && r.closedAt
+      ? `#${t.n} ${t.subject}: CLOSED ${r.closedAt.slice(0, 10)}  vm=${r.vm}  code=${r.code}  ideas=${r.ideas.join("/")}`
+      : `#${t.n} ${t.subject}: ${STATUS_LABEL[status(t)].toLowerCase()}`);
+  }
+  return lines.join("\n");
+}
+
+window.addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
